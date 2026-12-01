@@ -1,0 +1,2257 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <!-- Налаштування viewport для iPhone (вырез Dynamic Island / чолка і нижня полоса Home) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+
+    <!-- Мета-теги iOS PWA -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="IO Solar 8">
+    <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+	<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
+
+    <title>IO Solar 8 — Монітор 8 фідів Adafruit IO</title>
+
+    <style>
+        /* ==================== iOS SYSTEM DESIGN TOKENS ==================== */
+        :root {
+            --sat: env(safe-area-inset-top, 20px);
+            --sab: env(safe-area-inset-bottom, 20px);
+
+            --bg-primary: #F2F2F7;
+            --bg-secondary: #FFFFFF;
+            --bg-tertiary: #E5E5EA;
+            --bg-glass: rgba(242, 242, 247, 0.84);
+            --text-primary: #000000;
+            --text-secondary: #6C6C70;
+            --separator: rgba(60, 60, 67, 0.16);
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+
+            --ios-blue: #007AFF;
+            --ios-green: #34C759;
+            --ios-orange: #FF9500;
+            --ios-teal: #30B0C7;
+            --ios-purple: #AF52DE;
+            --ios-red: #FF3B30;
+            --ios-gray: #8E8E93;
+        }
+
+        html.dark {
+            --bg-primary: #000000;
+            --bg-secondary: #1C1C1E;
+            --bg-tertiary: #2C2C2E;
+            --bg-glass: rgba(24, 24, 26, 0.84);
+            --text-primary: #FFFFFF;
+            --text-secondary: #98989D;
+            --separator: rgba(84, 84, 88, 0.48);
+            --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+
+            --ios-blue: #0A84FF;
+            --ios-green: #30D158;
+            --ios-orange: #FF9F0A;
+            --ios-teal: #64D2FF;
+            --ios-purple: #BF5AF2;
+            --ios-red: #FF453A;
+            --ios-gray: #8E8E93;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            user-select: none;
+        }
+
+        input, select, textarea, code, pre {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        html, body {
+            height: 100%;
+            overflow: hidden;
+            overscroll-behavior-y: none;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            -webkit-font-smoothing: antialiased;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .mono {
+            font-family: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .tabular {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ==================== ВЕРХНІЙ NAVIGATION BAR ==================== */
+        .ios-navbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 30;
+            padding-top: env(safe-area-inset-top, 0px);
+            background-color: var(--bg-glass);
+            backdrop-filter: saturate(180%) blur(20px);
+            -webkit-backdrop-filter: saturate(180%) blur(20px);
+            border-bottom: 0.5px solid var(--separator);
+        }
+
+        .navbar-inner {
+            max-width: 520px;
+            margin: 0 auto;
+            height: 44px;
+            padding: 0 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background-color: var(--bg-tertiary);
+            border: none;
+            color: var(--text-primary);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--ios-orange);
+        }
+
+        .status-dot.live {
+            background-color: var(--ios-green);
+            box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.25);
+        }
+
+        .status-dot.error {
+            background-color: var(--ios-red);
+        }
+
+        .navbar-title {
+            font-size: 17px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .navbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .icon-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: var(--ios-blue);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .icon-btn:active, .tap-scale:active {
+            transform: scale(0.96);
+            opacity: 0.75;
+        }
+
+        @keyframes spin360 {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .spinning {
+            animation: spin360 0.65s linear infinite;
+        }
+
+        /* ==================== ОСНОВНА ОБЛАСТЬ ПРОКРУТКИ ==================== */
+        .ios-scroll {
+            height: 100%;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding-top: calc(var(--sat) + 52px);
+            padding-bottom: calc(var(--sab) + 84px);
+        }
+
+        .container {
+            max-width: 520px;
+            margin: 0 auto;
+            padding: 0 16px;
+        }
+
+        .tab-section {
+            display: none;
+        }
+        .tab-section.active {
+            display: block;
+        }
+
+        .large-title-row {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .sub-caption {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 2px;
+        }
+
+        .large-title {
+            font-size: 30px;
+            font-weight: 700;
+            letter-spacing: -0.6px;
+            line-height: 1.12;
+        }
+
+        .large-title span {
+            color: var(--ios-blue);
+        }
+
+        /* ==================== ПАНЕЛЬ УПРАВЛІННЯ ДАШБОРДА ==================== */
+        .toolbar-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .segmented-control {
+            display: inline-flex;
+            background-color: var(--bg-tertiary);
+            padding: 2px;
+            border-radius: 9px;
+        }
+
+        .seg-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 12px;
+            font-weight: 600;
+            padding: 5px 11px;
+            border-radius: 7px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+
+        .seg-btn.active {
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+        }
+
+        .refresh-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background-color: var(--bg-secondary);
+            border: 0.5px solid var(--separator);
+            border-radius: 10px;
+            padding: 5px 9px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--ios-blue);
+        }
+
+        .refresh-pill select {
+            border: none;
+            background: transparent;
+            color: var(--ios-blue);
+            font-size: 12px;
+            font-weight: 600;
+            outline: none;
+            cursor: pointer;
+        }
+
+        /* ==================== ЗВЕДЕННЯ И ПРОГРЕС ЧЕРГИ ==================== */
+        .summary-strip {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .summary-box {
+            background-color: var(--bg-secondary);
+            border: 0.5px solid var(--separator);
+            border-radius: 14px;
+            padding: 10px 12px;
+            box-shadow: var(--card-shadow);
+        }
+
+        .summary-label {
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: var(--text-secondary);
+        }
+
+        .summary-val {
+            font-size: 19px;
+            font-weight: 700;
+            margin-top: 2px;
+        }
+
+        .queue-banner {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            background-color: var(--bg-secondary);
+            border: 0.5px solid var(--separator);
+            border-radius: 12px;
+            padding: 8px 12px;
+            margin-bottom: 12px;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+        .queue-banner.visible {
+            display: flex;
+        }
+
+        .error-banner {
+            display: none;
+            background-color: rgba(255, 69, 58, 0.14);
+            border: 1px solid rgba(255, 69, 58, 0.38);
+            border-radius: 16px;
+            padding: 13px 14px;
+            margin-bottom: 14px;
+        }
+        .error-banner.visible {
+            display: block;
+        }
+        .error-banner-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--ios-red);
+            margin-bottom: 4px;
+        }
+        .error-banner-text {
+            font-size: 13px;
+            line-height: 1.4;
+            color: var(--text-primary);
+        }
+        .error-banner-actions {
+            display: flex;
+            gap: 14px;
+            margin-top: 8px;
+        }
+        .link-btn {
+            border: none;
+            background: transparent;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--ios-blue);
+            cursor: pointer;
+        }
+
+        /* ==================== СІТКА 2x4 И СПИСОК КАРТОЧОК ==================== */
+        .feeds-grid-2x4 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .feeds-list-1col {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .feed-card {
+            position: relative;
+            background-color: var(--bg-secondary);
+            border: 0.5px solid var(--separator);
+            border-radius: 18px;
+            padding: 12px;
+            box-shadow: var(--card-shadow);
+            cursor: pointer;
+            overflow: hidden;
+            transition: transform 0.12s ease, border-color 0.2s ease;
+        }
+
+        .feed-card.alert-triggered {
+            border: 1.5px solid var(--ios-red);
+            background-image: linear-gradient(180deg, rgba(255, 69, 58, 0.11) 0%, transparent 65%);
+        }
+
+        .feed-accent-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+        }
+
+        .card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+
+        .slot-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 6px;
+            background-color: var(--bg-tertiary);
+            color: var(--text-secondary);
+            flex-shrink: 0;
+        }
+
+        .slot-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+        }
+
+        .alert-tag {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--ios-red);
+            background-color: rgba(255, 69, 58, 0.16);
+            padding: 2px 6px;
+            border-radius: 6px;
+        }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 2px;
+        }
+
+        .card-key {
+            font-size: 10px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 8px;
+        }
+
+        .card-value-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 4px;
+            margin-bottom: 6px;
+        }
+
+        .card-value-wrap {
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .card-value {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            line-height: 1.05;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .card-value.is-alert {
+            color: var(--ios-red);
+        }
+
+        .card-unit {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            flex-shrink: 0;
+        }
+
+        .card-time {
+            font-size: 10px;
+            color: var(--text-secondary);
+            flex-shrink: 0;
+        }
+
+        .sparkline-box {
+            width: 100%;
+            height: 28px;
+        }
+
+        /* Варіант карточки для детального списку (1 колонка) */
+        .feeds-list-1col .feed-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 13px 14px;
+        }
+
+        .feeds-list-1col .feed-accent-bar {
+            top: 0;
+            bottom: 0;
+            right: auto;
+            width: 4px;
+            height: auto;
+        }
+
+        .list-left {
+            min-width: 0;
+            flex: 1;
+            padding-left: 4px;
+        }
+
+        .list-spark {
+            width: 72px;
+            height: 32px;
+            flex-shrink: 0;
+        }
+
+        .list-right {
+            text-align: right;
+            flex-shrink: 0;
+            min-width: 72px;
+        }
+
+        .empty-state-card {
+            background-color: var(--bg-secondary);
+            border: 0.5px solid var(--separator);
+            border-radius: 18px;
+            padding: 28px 18px;
+            text-align: center;
+        }
+
+        /* ==================== ВКЛАДКА НАЛАШТУВАНЬ (8 СЛОТІВ) ==================== */
+        .ios-group-header {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: var(--text-secondary);
+            padding: 0 12px;
+            margin: 16px 0 6px;
+        }
+
+        .ios-card-group {
+            background-color: var(--bg-secondary);
+            border: 0.5px solid var(--separator);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: var(--card-shadow);
+        }
+
+        .ios-input-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 11px 14px;
+            border-bottom: 0.5px solid var(--separator);
+        }
+
+        .ios-input-row:last-child {
+            border-bottom: none;
+        }
+
+        .ios-input-label {
+            font-size: 14px;
+            font-weight: 500;
+            flex-shrink: 0;
+        }
+
+        .ios-text-input {
+            width: 100%;
+            border: none;
+            background: transparent;
+            color: var(--ios-blue);
+            font-size: 14px;
+            text-align: right;
+            outline: none;
+        }
+
+        .ios-text-input::placeholder {
+            color: var(--text-secondary);
+            opacity: 0.6;
+        }
+
+        .primary-btn {
+            width: 100%;
+            border: none;
+            border-radius: 14px;
+            padding: 13px 16px;
+            background-color: var(--ios-blue);
+            color: #FFFFFF;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: var(--card-shadow);
+        }
+
+        .secondary-btn {
+            width: 100%;
+            border: 0.5px solid var(--separator);
+            border-radius: 14px;
+            padding: 12px 14px;
+            background-color: var(--bg-secondary);
+            color: var(--ios-blue);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .btn-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        /* Карточка налаштувань одного из 8 слотів */
+        .slot-config-card {
+            background-color: var(--bg-secondary);
+            border: 0.5px solid var(--separator);
+            border-radius: 18px;
+            padding: 14px;
+            margin-bottom: 12px;
+            box-shadow: var(--card-shadow);
+            transition: opacity 0.2s ease;
+        }
+
+        .slot-config-card.disabled-slot {
+            opacity: 0.62;
+        }
+
+        .slot-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .slot-header-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .slot-number-pill {
+            font-size: 12px;
+            font-weight: 700;
+            color: #FFFFFF;
+            padding: 3px 9px;
+            border-radius: 8px;
+        }
+
+        /* Нативный iOS Toggle Switch */
+        .ios-switch {
+            position: relative;
+            display: inline-block;
+            width: 48px;
+            height: 28px;
+            flex-shrink: 0;
+        }
+
+        .ios-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .ios-slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background-color: var(--bg-tertiary);
+            border-radius: 28px;
+            transition: 0.24s;
+        }
+
+        .ios-slider:before {
+            position: absolute;
+            content: "";
+            height: 24px;
+            width: 24px;
+            left: 2px;
+            bottom: 2px;
+            background-color: #FFFFFF;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+            transition: 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+        }
+
+        .ios-switch input:checked + .ios-slider {
+            background-color: var(--ios-green);
+        }
+
+        .ios-switch input:checked + .ios-slider:before {
+            transform: translateX(20px);
+        }
+
+        .slot-fields-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .slot-field-full {
+            grid-column: 1 / -1;
+        }
+
+        .field-box {
+            background-color: var(--bg-primary);
+            border: 0.5px solid var(--separator);
+            border-radius: 11px;
+            padding: 7px 10px;
+        }
+
+        .field-label {
+            display: block;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            margin-bottom: 3px;
+        }
+
+        .field-input, .field-select {
+            width: 100%;
+            border: none;
+            background: transparent;
+            color: var(--text-primary);
+            font-size: 13px;
+            font-weight: 500;
+            outline: none;
+        }
+
+        .color-swatches {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding-top: 2px;
+        }
+
+        .swatch-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        .swatch-btn.selected {
+            transform: scale(1.16);
+            border-color: var(--text-primary);
+        }
+
+        /* ==================== НИЖНІЙ TAB BAR (iOS) ==================== */
+        .ios-tabbar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 30;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+            background-color: var(--bg-glass);
+            backdrop-filter: saturate(180%) blur(20px);
+            -webkit-backdrop-filter: saturate(180%) blur(20px);
+            border-top: 0.5px solid var(--separator);
+        }
+
+        .tabbar-inner {
+            max-width: 520px;
+            margin: 0 auto;
+            height: 52px;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .tab-btn {
+            border: none;
+            background: transparent;
+            color: var(--ios-gray);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            font-size: 10px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .tab-btn.active {
+            color: var(--ios-blue);
+        }
+
+        /* ==================== iOS BOTTOM SHEET (МОДАЛКА ДЕТАЛЕЙ) ==================== */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background-color: rgba(0, 0, 0, 0.56);
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .bottom-sheet {
+            width: 100%;
+            max-width: 520px;
+            max-height: 88vh;
+            background-color: var(--bg-primary);
+            border-top-left-radius: 24px;
+            border-top-right-radius: 24px;
+            border-top: 0.5px solid var(--separator);
+            display: flex;
+            flex-direction: column;
+            padding-bottom: calc(var(--sab) + 12px);
+            animation: sheetRise 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+        }
+
+        @keyframes sheetRise {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        .sheet-header {
+            padding: 10px 18px 12px;
+            flex-shrink: 0;
+        }
+
+        .sheet-grabber {
+            width: 38px;
+            height: 4px;
+            border-radius: 4px;
+            background-color: var(--ios-gray);
+            opacity: 0.45;
+            margin: 0 auto 10px;
+        }
+
+        .sheet-title-row {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .close-circle {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: none;
+            background-color: var(--bg-tertiary);
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .sheet-body {
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 0 18px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .stats-grid-4 {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            text-align: center;
+        }
+
+        .stat-pill {
+            background-color: var(--bg-secondary);
+            border: 0.5px solid var(--separator);
+            border-radius: 12px;
+            padding: 8px 4px;
+        }
+
+        .stat-pill-lbl {
+            font-size: 10px;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+        }
+
+        .stat-pill-num {
+            font-size: 14px;
+            font-weight: 700;
+            margin-top: 2px;
+        }
+
+        .chart-card {
+            background-color: var(--bg-secondary);
+            border: 0.5px solid var(--separator);
+            border-radius: 16px;
+            padding: 12px;
+        }
+
+        .history-table {
+            background-color: var(--bg-secondary);
+            border: 0.5px solid var(--separator);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .history-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 9px 14px;
+            border-bottom: 0.5px solid var(--separator);
+            font-size: 13px;
+        }
+
+        .history-row:last-child {
+            border-bottom: none;
+        }
+
+        /* ==================== PWA / ЕКСПОРТ СЕКЦІЯ ==================== */
+        .pwa-hero {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            background-color: var(--bg-secondary);
+            border: 0.5px solid var(--separator);
+            border-radius: 18px;
+            padding: 14px;
+            box-shadow: var(--card-shadow);
+        }
+
+        .pwa-icon-preview {
+            width: 56px;
+            height: 56px;
+            border-radius: 14px;
+            flex-shrink: 0;
+        }
+
+        .badge-pill {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background-color: rgba(255, 159, 10, 0.18);
+            color: var(--ios-orange);
+        }
+
+        .badge-pill.standalone {
+            background-color: rgba(48, 209, 88, 0.18);
+            color: var(--ios-green);
+        }
+
+        .export-row {
+            width: 100%;
+            border: none;
+            border-bottom: 0.5px solid var(--separator);
+            background: transparent;
+            color: var(--text-primary);
+            padding: 13px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .export-row:last-child {
+            border-bottom: none;
+        }
+
+        .export-row:active {
+            background-color: var(--bg-tertiary);
+        }
+
+        .file-tag {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            font-size: 10px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .step-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 11px 14px;
+            border-bottom: 0.5px solid var(--separator);
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .step-item:last-child {
+            border-bottom: none;
+        }
+
+        .step-num {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background-color: var(--ios-blue);
+            color: #FFFFFF;
+            font-size: 12px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        /* ==================== iOS TOAST ПОВІДОМЛЕННЯ ==================== */
+        .ios-toast {
+            position: fixed;
+            top: calc(var(--sat) + 52px);
+            left: 50%;
+            transform: translate(-50%, -10px);
+            z-index: 60;
+            background-color: var(--bg-secondary);
+            border: 0.5px solid var(--separator);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+            padding: 9px 16px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+            white-space: nowrap;
+        }
+
+        .ios-toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ==================== ВЕРХНІЙ NAVIGATION BAR ==================== -->
+    <header class="ios-navbar">
+        <div class="navbar-inner">
+            <button type="button" onclick="switchTab('slots')" class="status-pill tap-scale">
+                <span id="conn-dot" class="status-dot"></span>
+                <span id="conn-label">Демо (8)</span>
+            </button>
+
+            <div id="navbar-small-title" class="navbar-title">Дашборд</div>
+
+            <div class="navbar-actions">
+                <button type="button" onclick="refreshData(true)" aria-label="Оновити дані" class="icon-btn">
+                    <svg id="refresh-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                        <path d="M16 16h5v5"/>
+                    </svg>
+                </button>
+                <button type="button" onclick="toggleTheme()" aria-label="Переключити тему" class="icon-btn">
+                    <svg id="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="4"/>
+                        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+                    </svg>
+                    <svg id="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+                        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== ОСНОВНИЙ КОНТЕЙНЕР ПРОКРУТКИ ==================== -->
+    <main id="main-scroll" class="ios-scroll">
+        <div class="container">
+
+            <!-- ==================== ВКЛАДКА 1: ДАШБОРД (8 СЛОТІВ) ==================== -->
+            <section id="tab-dashboard" class="tab-section active">
+                <div class="large-title-row">
+                    <div>
+                        <p id="last-updated-text" class="sub-caption">Оновлено: тільки що</p>
+                        <h1 class="large-title">IO Solar <span>8</span></h1>
+                    </div>
+                    <div class="refresh-pill">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <circle cx="12" cy="12" r="9"/>
+                            <polyline points="12 7 12 12 15 15"/>
+                        </svg>
+                        <select id="auto-refresh-select" onchange="changeRefreshInterval(this.value)" aria-label="Інтервал автооновлення">
+                            <option value="0">Авто: Вимк</option>
+                            <option value="10">10 сек</option>
+                            <option value="15">15 сек</option>
+                            <option value="30" selected>30 сек</option>
+                            <option value="60">60 сек</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Зведення по 8 слотам -->
+                <div class="summary-strip">
+                    <div class="summary-box">
+                        <div class="summary-label">Активно</div>
+                        <div id="kpi-active-slots" class="summary-val mono">8 / 8</div>
+                    </div>
+                    <div class="summary-box">
+                        <div class="summary-label">Тривоги</div>
+                        <div id="kpi-alerts-count" class="summary-val mono" style="color: var(--ios-green);">0</div>
+                    </div>
+                    <div class="summary-box">
+                        <div class="summary-label">Режим API</div>
+                        <div id="kpi-api-mode" class="summary-val" style="font-size: 15px; margin-top: 5px; color: var(--ios-orange);">Демо</div>
+                    </div>
+                </div>
+
+                <!-- Панель переключення режиму відображення (Сітка 2x4 / Список) -->
+                <div class="toolbar-row">
+                    <div class="segmented-control">
+                        <button type="button" id="btn-view-grid" class="seg-btn active" onclick="setViewMode('grid')">Сітка 2×4</button>
+                        <button type="button" id="btn-view-list" class="seg-btn" onclick="setViewMode('list')">Список</button>
+                    </div>
+                    <button type="button" onclick="switchTab('slots')" class="link-btn tap-scale">Налаштувати 8 слотів →</button>
+                </div>
+
+                <!-- Прогресс завантаження історії (черга з захистом від 429) -->
+                <div id="queue-banner" class="queue-banner">
+                    <span id="queue-banner-text">Завантаження історії графіків...</span>
+                    <span id="queue-banner-count" class="mono" style="font-weight:700; color: var(--ios-blue);">0/8</span>
+                </div>
+
+                <!-- Баннер помилки підключення -->
+                <div id="error-banner" class="error-banner">
+                    <div class="error-banner-title">Помилка запиту до Adafruit IO</div>
+                    <div id="error-banner-text" class="error-banner-text"></div>
+                    <div class="error-banner-actions">
+                        <button type="button" onclick="switchTab('slots')" class="link-btn">Перевірити ключі і фіди</button>
+                        <button type="button" onclick="loadDemoSlots(true)" class="link-btn" style="color: var(--ios-orange);">Включити Демо</button>
+                    </div>
+                </div>
+
+                <!-- Контейнер карточок 8 слотів -->
+                <div id="dashboard-cards-container" class="feeds-grid-2x4"></div>
+            </section>
+
+            <!-- ==================== ВКЛАДКА 2: НАСТРОЙКИ 8 ФІДІВ ==================== -->
+            <section id="tab-slots" class="tab-section">
+                <div class="large-title-row">
+                    <div>
+                        <p class="sub-caption">КОНФІГУРАЦІЯ СЛОТІВ 1–8</p>
+                        <h1 class="large-title">8 Фідів</h1>
+                    </div>
+                </div>
+
+                <!-- Блок облікових даних Adafruit IO -->
+                <div class="ios-group-header">Облікові дані io.adafruit.com</div>
+                <div class="ios-card-group">
+                    <div class="ios-input-row">
+                        <label for="cfg-username" class="ios-input-label">Username</label>
+                        <input id="cfg-username" type="text" autocomplete="off" autocapitalize="none" placeholder="ваш_логін_adafruit" class="ios-text-input mono">
+                    </div>
+                    <div class="ios-input-row">
+                        <label for="cfg-aiokey" class="ios-input-label">Active Key</label>
+                        <input id="cfg-aiokey" type="password" autocomplete="off" placeholder="aio_xxxxxxxxxxxxxxxx" class="ios-text-input mono">
+                        <button type="button" onclick="toggleKeyMask()" aria-label="Показати ключ" class="link-btn" style="font-size:12px;">Показати</button>
+                    </div>
+                </div>
+
+                <div style="margin-top: 10px;">
+                    <button type="button" id="btn-fetch-account" onclick="fetchAccountFeedCatalog()" class="secondary-btn tap-scale">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/>
+                            <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        <span>Перевірити і завантажити список фідів</span>
+                    </button>
+                    <p id="account-catalog-status" class="sub-caption" style="padding: 6px 10px 0;">
+                        Завантажте список ваших фідів з Adafruit IO для швидкого вибору в слотах або введіть Feed Key вручну.
+                    </p>
+                </div>
+
+                <!-- Швидкі дії над слотами -->
+                <div class="btn-grid-2" style="margin-top: 12px;">
+                    <button type="button" onclick="loadDemoSlots(true)" class="secondary-btn tap-scale" style="color: var(--ios-orange);">
+                        Заповнити 8 демо-фідів
+                    </button>
+                    <button type="button" onclick="clearAllSlots()" class="secondary-btn tap-scale" style="color: var(--ios-red);">
+                        Очистити слоти
+                    </button>
+                </div>
+
+                <!-- Контейнер 8 налаштовуваних слотів -->
+                <div class="ios-group-header">Настройка слотів відображення (Слот 1 — Слот 8)</div>
+                <div id="slots-config-list"></div>
+
+                <!-- Кнопка збереження всіх 8 слотів -->
+                <div style="margin-top: 14px; margin-bottom: 10px;">
+                    <button type="button" onclick="saveAllSlotsAndApply()" class="primary-btn tap-scale">
+                        Зберегти всі 8 слотів
+                    </button>
+                </div>
+            </section>
+
+
+        </div>
+    </main>
+
+    <!-- ==================== НИЖНІЙ TAB BAR ==================== -->
+    <nav class="ios-tabbar">
+        <div class="tabbar-inner">
+            <button type="button" id="nav-dashboard" class="tab-btn active" onclick="switchTab('dashboard')">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                    <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                    <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                    <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+                </svg>
+                <span>Дашборд</span>
+            </button>
+
+            <button type="button" id="nav-feeds" class="tab-btn" onclick="switchTab('feeds')">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="4" y1="6" x2="20" y2="6"/>
+                    <line x1="4" y1="12" x2="20" y2="12"/>
+                    <line x1="4" y1="18" x2="20" y2="18"/>
+                    <circle cx="9" cy="6" r="2" fill="currentColor"/>
+                    <circle cx="15" cy="12" r="2" fill="currentColor"/>
+                    <circle cx="10" cy="18" r="2" fill="currentColor"/>
+                </svg>
+                <span>8 Фідів</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ==================== iOS BOTTOM SHEET (ДЕТАЛІ СЛОТУ) ==================== -->
+    <div id="detail-modal" class="modal-backdrop" onclick="if(event.target === this) closeDetailModal()">
+        <div class="bottom-sheet">
+            <div class="sheet-header">
+                <div class="sheet-grabber"></div>
+                <div class="sheet-title-row">
+                    <div style="min-width:0;">
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <span id="modal-slot-badge" class="slot-badge">Слот #1</span>
+                            <h3 id="modal-title" style="font-size:19px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">АКБ 12V</h3>
+                        </div>
+                        <p id="modal-key" class="mono" style="font-size:12px; color: var(--text-secondary); margin-top:3px;">key: battery-voltage</p>
+                    </div>
+                    <button type="button" onclick="closeDetailModal()" aria-label="Закрыть" class="close-circle">✕</button>
+                </div>
+            </div>
+
+            <div class="sheet-body">
+                <div class="stats-grid-4">
+                    <div class="stat-pill">
+                        <div class="stat-pill-lbl">Поточне</div>
+                        <div id="modal-stat-cur" class="stat-pill-num mono" style="color: var(--ios-blue);">—</div>
+                    </div>
+                    <div class="stat-pill">
+                        <div class="stat-pill-lbl">Мін</div>
+                        <div id="modal-stat-min" class="stat-pill-num mono">—</div>
+                    </div>
+                    <div class="stat-pill">
+                        <div class="stat-pill-lbl">Макс</div>
+                        <div id="modal-stat-max" class="stat-pill-num mono">—</div>
+                    </div>
+                    <div class="stat-pill">
+                        <div class="stat-pill-lbl">Середнє</div>
+                        <div id="modal-stat-avg" class="stat-pill-num mono">—</div>
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span style="font-size:11px; font-weight:700; text-transform:uppercase; color: var(--text-secondary);">Графік (20 точок)</span>
+                        <span id="modal-point-hint" class="mono" style="font-size:11px; color: var(--ios-blue);">Натисніть на точку</span>
+                    </div>
+                    <div id="modal-chart-wrap" style="width:100%; height:150px;"></div>
+                </div>
+
+                <div>
+                    <div style="font-size:11px; font-weight:700; text-transform:uppercase; color: var(--text-secondary); padding: 0 4px 6px;">
+                        Історія значень (локальний час)
+                    </div>
+                    <div id="modal-history-table" class="history-table"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== iOS TOAST ==================== -->
+    <div id="ios-toast" class="ios-toast">Збережено</div>
+
+    <script>
+        /* ============================================================================
+         * ЗОНА НАСТРОЕК ПО УМОЛЧАНИЮ (опционально)
+         * Здесь можно задать стартовый логин (username), интервал автообновления и 8 слотов.
+         * ВНИМАНИЕ: не храните реальный Active Key (aio_...) в открытом коде,
+         * особенно если файл размещён в публичном репозитории. Вводите ключ через форму.
+         * ============================================================================ */
+        const CUSTOM_DEFAULTS = {
+            username: '',           // например: 'my_adafruit_username'
+            refreshInterval: 30,    // 0 = выкл, 10, 15, 30, 60 сек
+            viewMode: 'grid',       // 'grid' (2x4) или 'list'
+            activeTab: 'dashboard', // 'dashboard' или 'feeds'
+            slots: null             // оставьте null для 8 демо-слотов или задайте массив из 8 объектов
+        };
+
+        const LS_STATE_KEY = 'iopulse8_state_v2';
+
+        const ACCENT_PALETTE = [
+            { id: 'blue',   name: 'Синий',      hex: '#0A84FF' },
+            { id: 'green',  name: 'Зеленый',    hex: '#30D158' },
+            { id: 'orange', name: 'Оранжевый',  hex: '#FF9F0A' },
+            { id: 'teal',   name: 'Бирюзовый',  hex: '#64D2FF' },
+            { id: 'purple', name: 'Фиолетовый', hex: '#BF5AF2' },
+            { id: 'red',    name: 'Красный',    hex: '#FF453A' }
+        ];
+
+        const DEFAULT_DEMO_SLOTS = [
+            { slot: 1, enabled: true, feedKey: 'ina3221-power.solar-volt', label: 'Напруга Solar',        unit: 'В',   color: '#30D158', minAlert: null, maxAlert: 7.0 },
+            { slot: 2, enabled: true, feedKey: 'ina3221-power.batt-volt',   label: 'Напруга АКБ',     unit: 'В',   color: '#0A84FF', minAlert: 3.0, maxAlert: 4.3 },
+            { slot: 3, enabled: true, feedKey: 'ina3221-power.solar-curr',      label: 'Струм Solar',    unit: 'А',  color: '#BF5AF2', minAlert: null, maxAlert: 2.0  },
+            { slot: 4, enabled: true, feedKey: 'ina3221-power.batt-curr',   label: 'Струм АКБ',    unit: 'А',  color: '#FF9F0A', minAlert: null,  maxAlert: 2.0   },
+            { slot: 5, enabled: true, feedKey: 'ina3221-power.bmp-temp',   label: 'Температура BMP',      unit: '°C',   color: '#64D2FF', minAlert: 0,   maxAlert: 45   },
+            { slot: 6, enabled: true, feedKey: 'ina3221-power.aht-temp',      label: 'Температура AHT',  unit: '°C',  color: '#0A84FF', minAlert: 0, maxAlert: 45   },
+            { slot: 7, enabled: true, feedKey: 'ina3221-power.aht-hum',       label: 'Вологість',   unit: '%', color: '#30D158', minAlert: 45,  maxAlert: 90 },
+            { slot: 8, enabled: true, feedKey: 'ina3221-power.bmp-press',    label: 'Тиск',      unit: 'hPa',   color: '#FF453A', minAlert: 750,  maxAlert: 1200  }
+        ];
+
+        let appState = {
+            username: CUSTOM_DEFAULTS.username || '',
+            aioKey: '',
+            mode: 'demo', // 'demo' | 'live'
+            viewMode: CUSTOM_DEFAULTS.viewMode === 'list' ? 'list' : 'grid',
+            refreshInterval: Number.isFinite(Number(CUSTOM_DEFAULTS.refreshInterval)) ? Number(CUSTOM_DEFAULTS.refreshInterval) : 30,
+            activeTab: CUSTOM_DEFAULTS.activeTab === 'feeds' ? 'feeds' : 'dashboard',
+            slots: Array.isArray(CUSTOM_DEFAULTS.slots) && CUSTOM_DEFAULTS.slots.length === 8
+                ? JSON.parse(JSON.stringify(CUSTOM_DEFAULTS.slots))
+                : JSON.parse(JSON.stringify(DEFAULT_DEMO_SLOTS))
+        };
+
+        // Каталог фидов аккаунта, полученный через GET /api/v2/{username}/feeds
+        let accountFeedsCatalog = [];
+
+        // Текущие данные и история для каждого слота (ключ = номер слота 1..8)
+        let slotTelemetry = {};
+
+        let audioCtx = null;
+        let refreshTimer = null;
+
+        /* ==================== ТАКТИЛЬНЫЙ ЗВУКОВОЙ ОТКЛИК (WEB AUDIO API) ==================== */
+        function playTaptic(kind = 'light') {
+            try {
+                if (!audioCtx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AC();
+                }
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                const t = audioCtx.currentTime;
+
+                if (kind === 'success') {
+                    osc.frequency.setValueAtTime(520, t);
+                    osc.frequency.exponentialRampToValueAtTime(840, t + 0.06);
+                    gain.gain.setValueAtTime(0.045, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+                    osc.start(t);
+                    osc.stop(t + 0.065);
+                } else {
+                    osc.frequency.setValueAtTime(165, t);
+                    osc.frequency.exponentialRampToValueAtTime(55, t + 0.02);
+                    gain.gain.setValueAtTime(0.035, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.02);
+                    osc.start(t);
+                    osc.stop(t + 0.02);
+                }
+            } catch (e) {}
+        }
+
+        /* ==================== УТИЛИТЫ ВРЕМЕНИ, ФОРМАТИРОВАНИЯ И ПРОВЕРКИ ПОРОГОВ ==================== */
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function formatRelativeTime(isoStr) {
+            if (!isoStr) return 'нема даних';
+            const diffSec = Math.max(0, Math.floor((Date.now() - new Date(isoStr).getTime()) / 1000));
+            if (diffSec < 5) return 'щойно';
+            if (diffSec < 60) return `${diffSec} сек тому`;
+            const mins = Math.floor(diffSec / 60);
+            if (mins < 60) return `${mins} хв тому`;
+            const hrs = Math.floor(mins / 60);
+            if (hrs < 24) return `${hrs} год тому`;
+            return `${Math.floor(hrs / 24)} д тому`;
+        }
+
+        function isSlotOutOfBounds(slotCfg, rawValue) {
+            const num = parseFloat(rawValue);
+            if (isNaN(num)) return false;
+            if (slotCfg.minAlert !== null && slotCfg.minAlert !== '' && !isNaN(Number(slotCfg.minAlert))) {
+                if (num < Number(slotCfg.minAlert)) return true;
+            }
+            if (slotCfg.maxAlert !== null && slotCfg.maxAlert !== '' && !isNaN(Number(slotCfg.maxAlert))) {
+                if (num > Number(slotCfg.maxAlert)) return true;
+            }
+            return false;
+        }
+
+        function buildSparklineSVG(history, strokeColor) {
+            const nums = (history || []).map(p => parseFloat(p.value)).filter(v => !isNaN(v));
+            if (nums.length < 2) {
+                return `<svg viewBox="0 0 100 28" class="sparkline-box"><line x1="2" y1="14" x2="98" y2="14" stroke="${strokeColor}" stroke-opacity="0.3" stroke-width="1.5" stroke-dasharray="3,3"/></svg>`;
+            }
+            const min = Math.min(...nums);
+            const max = Math.max(...nums);
+            const span = max - min || 1;
+            const pts = nums.map((val, i) => {
+                const x = 2 + (i / (nums.length - 1)) * 96;
+                const y = 25 - ((val - min) / span) * 21;
+                return `${x.toFixed(1)},${y.toFixed(1)}`;
+            }).join(' ');
+            const lastPt = pts.split(' ').pop().split(',');
+
+            return `
+                <svg viewBox="0 0 100 28" preserveAspectRatio="none" class="sparkline-box">
+                    <polyline fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/>
+                    <circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="2.5" fill="${strokeColor}"/>
+                </svg>
+            `;
+        }
+
+        /* ==================== ГЕНЕРАЦИЯ ДЕМО-ДАННЫХ ДЛЯ АКТИВНЫХ СЛОТОВ ==================== */
+        function generateDemoTelemetryForSlots() {
+            const presets = {
+                'solar-voltage': { base: 5.45, step: 0.14, dec: 2 },
+                'battery-voltage':   { base: 3.7,  step: 0.1,  dec: 1 },
+                'solar-current':      { base: 0.3,   step: 0.1,   dec: 1 },
+                'battery-current':   { base: 0.2,  step: 0.1,  dec: 1 },
+                'bmp-temp':   { base: 21,    step: 0.5,  dec: 1 },
+                'aht-temp':      { base: 20,    step: 0.5,    dec: 1 },
+                'aht-hum':       { base: 70,   step: 1,    dec: 0 },
+                'bmp-press':    { base: 990,   step: 1,  dec: 0 }
+            };
+
+            const now = Date.now();
+            const activeSlots = appState.slots.filter(s => s.enabled && s.feedKey.trim());
+
+            activeSlots.forEach((slotCfg, idx) => {
+                const p = presets[slotCfg.feedKey] || { base: 25 + idx * 10, step: 2.2, dec: 1 };
+                let val = p.base;
+                const history = [];
+                for (let i = 19; i >= 0; i--) {
+                    val = +(val + (Math.random() - 0.48) * p.step).toFixed(p.dec);
+                    history.push({
+                        value: String(val),
+                        created_at: new Date(now - i * 180000).toISOString()
+                    });
+                }
+                const last = history[history.length - 1];
+                slotTelemetry[slotCfg.slot] = {
+                    value: last.value,
+                    updated_at: last.created_at,
+                    history: history,
+                    error: null
+                };
+            });
+        }
+
+        /* ==================== ADAFRUIT IO REST API V2 (ЗАГРУЗКА КАТАЛОГА И 8 СЛОТОВ) ==================== */
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        async function fetchAccountFeedCatalog() {
+            playTaptic('light');
+            const username = document.getElementById('cfg-username').value.trim();
+            const aioKey = document.getElementById('cfg-aiokey').value.trim();
+            const statusEl = document.getElementById('account-catalog-status');
+            const btn = document.getElementById('btn-fetch-account');
+
+            if (!username || !aioKey) {
+                showToast('Введіть Username і Active Key');
+                return;
+            }
+
+            btn.disabled = true;
+            statusEl.textContent = 'Підключення до io.adafruit.com...';
+            statusEl.style.color = 'var(--ios-blue)';
+
+            try {
+                const res = await fetchWith429Retry(`https://io.adafruit.com/api/v2/${encodeURIComponent(username)}/feeds`, {
+                    'X-AIO-Key': aioKey
+                }, 0);
+
+                if (res.status === 429) {
+                    throw new Error('Перевищений ліміт запитів (HTTP 429). Зачекайте 15 секунд.');
+                }
+                if (!res.ok) {
+                    throw new Error(`Помилка авторизації або логіна (HTTP ${res.status}).`);
+                }
+
+                const list = await res.json();
+                accountFeedsCatalog = Array.isArray(list) ? list : [];
+
+                appState.username = username;
+                appState.aioKey = aioKey;
+                appState.mode = 'live';
+                persistState();
+
+                // Сохраняем текущие несохраненные поля слотов перед перерисовкой выпадающих списков
+                collectSlotInputsFromDOM();
+                renderSlotConfigCards();
+
+                playTaptic('success');
+                statusEl.textContent = `Успішно завантажено фідів в акаунті: ${accountFeedsCatalog.length}. Оберіть потрібні в слотах 1–8.`;
+                statusEl.style.color = 'var(--ios-green)';
+                showToast(`Знайдено ${accountFeedsCatalog.length} фідів`);
+            } catch (err) {
+                statusEl.textContent = err.message;
+                statusEl.style.color = 'var(--ios-red)';
+                showToast('Помилка перевірки ключів');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function fetchWith429Retry(url, headers, attempt = 0) {
+            const res = await fetch(url, { headers });
+            if (res.status === 429 && attempt < 3) {
+                const retryAfter = parseInt(res.headers.get('Retry-After') || '0', 10);
+                const waitMs = retryAfter > 0 ? retryAfter * 1000 : (1100 * Math.pow(2, attempt)) + Math.floor(Math.random() * 350);
+                await sleep(waitMs);
+                return fetchWith429Retry(url, headers, attempt + 1);
+            }
+            return res;
+        }
+
+        async function fetchLiveTelemetryForActiveSlots() {
+            const { username, aioKey } = appState;
+            if (!username || !aioKey) {
+                throw new Error('Не вказані Username і Active Key у вкладці «8 Фідів».');
+            }
+
+            const activeSlots = appState.slots.filter(s => s.enabled && s.feedKey.trim());
+            if (activeSlots.length === 0) {
+                return;
+            }
+
+            const baseUrl = `https://io.adafruit.com/api/v2/${encodeURIComponent(username)}/feeds`;
+            const headers = { 'X-AIO-Key': aioKey };
+
+            // 1. Быстрый параллельный запрос текущих значений только для настроенных активных слотов
+            await Promise.all(activeSlots.map(async (slotCfg) => {
+                const key = slotCfg.feedKey.trim();
+                try {
+                    const res = await fetchWith429Retry(`${baseUrl}/${encodeURIComponent(key)}`, headers);
+                    if (!res.ok) {
+                        slotTelemetry[slotCfg.slot] = {
+                            value: 'ERR',
+                            updated_at: null,
+                            history: slotTelemetry[slotCfg.slot]?.history || [],
+                            error: res.status === 404 ? `Фід "${key}" не знайдений` : `HTTP ${res.status}`
+                        };
+                        return;
+                    }
+                    const feedObj = await res.json();
+                    slotTelemetry[slotCfg.slot] = {
+                        value: feedObj.last_value !== null && feedObj.last_value !== undefined ? String(feedObj.last_value) : '—',
+                        updated_at: feedObj.updated_at || new Date().toISOString(),
+                        history: slotTelemetry[slotCfg.slot]?.history || [],
+                        error: null
+                    };
+                } catch (e) {
+                    slotTelemetry[slotCfg.slot] = {
+                        value: 'ERR',
+                        updated_at: null,
+                        history: slotTelemetry[slotCfg.slot]?.history || [],
+                        error: 'Помилка мережі'
+                    };
+                }
+            }));
+
+            // Обновляем карточки сразу после получения мгновенных значений
+            renderDashboard();
+
+            // 2. Последовательная вежливая очередь (по 2 потока с паузой) для загрузки 20 точек истории графиков
+            const banner = document.getElementById('queue-banner');
+            const bannerCount = document.getElementById('queue-banner-count');
+            banner.classList.add('visible');
+            bannerCount.textContent = `0/${activeSlots.length}`;
+
+            let cursor = 0;
+            let done = 0;
+            const concurrency = 2;
+
+            async function historyWorker() {
+                while (cursor < activeSlots.length) {
+                    const idx = cursor++;
+                    const slotCfg = activeSlots[idx];
+                    const key = slotCfg.feedKey.trim();
+                    if (idx > 0) await sleep(200);
+
+                    try {
+                        const res = await fetchWith429Retry(`${baseUrl}/${encodeURIComponent(key)}/data?limit=20`, headers);
+                        if (res.ok) {
+                            const points = await res.json();
+                            if (Array.isArray(points) && slotTelemetry[slotCfg.slot]) {
+                                slotTelemetry[slotCfg.slot].history = points
+                                    .reverse()
+                                    .map(p => ({ value: p.value, created_at: p.created_at }));
+                            }
+                        }
+                    } catch (e) {}
+
+                    done++;
+                    bannerCount.textContent = `${done}/${activeSlots.length}`;
+                }
+            }
+
+            await Promise.all(Array.from({ length: Math.min(concurrency, activeSlots.length) }, () => historyWorker()));
+            banner.classList.remove('visible');
+        }
+
+        async function refreshData(isManual = false) {
+            const icon = document.getElementById('refresh-icon');
+            if (isManual) {
+                playTaptic('light');
+                icon.classList.add('spinning');
+            }
+
+            const dot = document.getElementById('conn-dot');
+            const label = document.getElementById('conn-label');
+            const kpiMode = document.getElementById('kpi-api-mode');
+            const errBanner = document.getElementById('error-banner');
+
+            try {
+                if (appState.mode === 'demo') {
+                    errBanner.classList.remove('visible');
+                    generateDemoTelemetryForSlots();
+                    dot.className = 'status-dot';
+                    label.textContent = 'Демо (8)';
+                    kpiMode.textContent = 'Демо';
+                    kpiMode.style.color = 'var(--ios-orange)';
+                    updateLastUpdatedStamp();
+                    renderDashboard();
+                    if (isManual) showToast('Демо-дані 8 слотів оновлені');
+                } else {
+                    await fetchLiveTelemetryForActiveSlots();
+                    errBanner.classList.remove('visible');
+                    dot.className = 'status-dot live';
+                    label.textContent = 'Live API';
+                    kpiMode.textContent = 'Adafruit IO';
+                    kpiMode.style.color = 'var(--ios-green)';
+                    updateLastUpdatedStamp();
+                    renderDashboard();
+                    if (isManual) {
+                        playTaptic('success');
+                        showToast('Дані з Adafruit IO оновлені');
+                    }
+                }
+            } catch (err) {
+                dot.className = 'status-dot error';
+                label.textContent = 'Помилка';
+                kpiMode.textContent = 'Помилка';
+                kpiMode.style.color = 'var(--ios-red)';
+                errBanner.classList.add('visible');
+                document.getElementById('error-banner-text').textContent = err.message;
+                if (isManual) showToast('Помилка оновлення');
+            } finally {
+                if (isManual) {
+                    setTimeout(() => icon.classList.remove('spinning'), 350);
+                }
+            }
+        }
+
+        function updateLastUpdatedStamp() {
+            const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            document.getElementById('last-updated-text').textContent = `Оновлено: ${nowStr}`;
+        }
+
+        /* ==================== ОТРИСОВКА ДАШБОРДА (СЕТКА 2x4 И СПИСОК) ==================== */
+        function renderDashboard() {
+            const container = document.getElementById('dashboard-cards-container');
+            const activeSlots = appState.slots.filter(s => s.enabled && s.feedKey.trim());
+
+            document.getElementById('kpi-active-slots').textContent = `${activeSlots.length} / 8`;
+
+            let alertsCount = 0;
+            activeSlots.forEach(s => {
+                const t = slotTelemetry[s.slot];
+                if (t && isSlotOutOfBounds(s, t.value)) alertsCount++;
+            });
+
+            const alertEl = document.getElementById('kpi-alerts-count');
+            alertEl.textContent = alertsCount;
+            alertEl.style.color = alertsCount > 0 ? 'var(--ios-red)' : 'var(--ios-green)';
+
+            container.className = appState.viewMode === 'grid' ? 'feeds-grid-2x4' : 'feeds-list-1col';
+
+            if (activeSlots.length === 0) {
+                container.className = '';
+                container.innerHTML = `
+                    <div class="empty-state-card">
+                        <div style="font-size:16px; font-weight:700; margin-bottom:6px;">Нема активних слотів</div>
+                        <p style="font-size:13px; color: var(--text-secondary); margin-bottom:14px;">
+                            Перейдіть на вкладку «8 Фідів», ввімкніть потрібні слоти (1–8) та вкажіть їх Feed Key.
+                        </p>
+                        <button type="button" onclick="switchTab('feeds')" class="primary-btn tap-scale">Налаштувати 8 фідів</button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = activeSlots.map(slotCfg => {
+                const data = slotTelemetry[slotCfg.slot] || { value: '—', updated_at: null, history: [], error: null };
+                const isAlert = isSlotOutOfBounds(slotCfg, data.value);
+                const hasError = Boolean(data.error);
+                const accent = (isAlert || hasError) ? '#FF453A' : (slotCfg.color || '#0A84FF');
+                const title = slotCfg.label.trim() || slotCfg.feedKey.trim();
+                const timeStr = hasError ? data.error : formatRelativeTime(data.updated_at);
+
+                if (appState.viewMode === 'grid') {
+                    return `
+                        <div onclick="openSlotDetail(${slotCfg.slot})" class="feed-card tap-scale ${isAlert || hasError ? 'alert-triggered' : ''}">
+                            <div class="feed-accent-bar" style="background-color: ${accent};"></div>
+                            <div class="card-top">
+                                <span class="slot-badge">
+                                    <span class="slot-dot" style="background-color: ${accent};"></span>
+                                    #${slotCfg.slot}
+                                </span>
+                                ${isAlert ? '<span class="alert-tag">ПОРІГ</span>' : `<span class="card-time">${escapeHtml(timeStr)}</span>`}
+                            </div>
+                            <div class="card-title">${escapeHtml(title)}</div>
+                            <div class="card-key mono">${escapeHtml(slotCfg.feedKey)}</div>
+                            <div class="card-value-row">
+                                <div class="card-value-wrap">
+                                    <span class="card-value mono ${isAlert || hasError ? 'is-alert' : ''}">${escapeHtml(data.value)}</span>
+                                    ${slotCfg.unit ? `<span class="card-unit">${escapeHtml(slotCfg.unit)}</span>` : ''}
+                                </div>
+                            </div>
+                            ${buildSparklineSVG(data.history, accent)}
+                        </div>
+                    `;
+                }
+
+                // Детальний список (1 колонка)
+                return `
+                    <div onclick="openSlotDetail(${slotCfg.slot})" class="feed-card tap-scale ${isAlert || hasError ? 'alert-triggered' : ''}">
+                        <div class="feed-accent-bar" style="background-color: ${accent};"></div>
+                        <div class="list-left">
+                            <div style="display:flex; align-items:center; gap:6px; margin-bottom:2px;">
+                                <span class="slot-badge">#${slotCfg.slot}</span>
+                                <span class="card-title" style="margin:0;">${escapeHtml(title)}</span>
+                                ${isAlert ? '<span class="alert-tag">ПОРОГ</span>' : ''}
+                            </div>
+                            <div class="card-key mono" style="margin:0;">${escapeHtml(slotCfg.feedKey)} • ${escapeHtml(timeStr)}</div>
+                        </div>
+                        <div class="list-spark">
+                            ${buildSparklineSVG(data.history, accent)}
+                        </div>
+                        <div class="list-right">
+                            <div class="card-value mono ${isAlert || hasError ? 'is-alert' : ''}" style="font-size:21px;">${escapeHtml(data.value)}</div>
+                            <div class="card-unit">${escapeHtml(slotCfg.unit || 'ед.')}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function setViewMode(mode) {
+            playTaptic('light');
+            appState.viewMode = mode;
+            persistState();
+            syncViewButtons();
+            renderDashboard();
+        }
+
+        function syncViewButtons() {
+            document.getElementById('btn-view-grid').classList.toggle('active', appState.viewMode === 'grid');
+            document.getElementById('btn-view-list').classList.toggle('active', appState.viewMode === 'list');
+        }
+
+        /* ==================== НАСТРОЙКИ 8 СЛОТІВ (СЛОТ 1 ... СЛОТ 8) ==================== */
+        function renderSlotConfigCards() {
+            const container = document.getElementById('slots-config-list');
+
+            container.innerHTML = appState.slots.map((slot, idx) => {
+                const swatchesHtml = ACCENT_PALETTE.map(c => `
+                    <button type="button"
+                            aria-label="${c.name}"
+                            title="${c.name}"
+                            onclick="selectSlotColor(${idx}, '${c.hex}')"
+                            class="swatch-btn ${slot.color.toUpperCase() === c.hex.toUpperCase() ? 'selected' : ''}"
+                            style="background-color: ${c.hex};"></button>
+                `).join('');
+
+                const catalogDropdownHtml = accountFeedsCatalog.length > 0 ? `
+                    <div class="field-box slot-field-full">
+                        <label class="field-label">Швидкий вибір з акаунту (${accountFeedsCatalog.length} фідів)</label>
+                        <select onchange="pickCatalogFeedForSlot(${idx}, this.value)" class="field-select mono">
+                            <option value="">— Обрати фід зі списку або ввести вручну нижче —</option>
+                            ${accountFeedsCatalog.map(f => `
+                                <option value="${escapeHtml(f.key)}" ${f.key === slot.feedKey ? 'selected' : ''}>
+                                    ${escapeHtml(f.name)} (${escapeHtml(f.key)})
+                                </option>
+                            `).join('')}
+                        </select>
+                    </div>
+                ` : '';
+
+                return `
+                    <div id="slot-card-${idx}" class="slot-config-card ${slot.enabled ? '' : 'disabled-slot'}">
+                        <div class="slot-header">
+                            <div class="slot-header-left">
+                                <span class="slot-number-pill" style="background-color: ${slot.color};">Слот ${slot.slot}</span>
+                                <span style="font-size:13px; font-weight:600; color: var(--text-secondary);">
+                                    ${slot.enabled ? 'Відображається' : 'Прихований'}
+                                </span>
+                            </div>
+                            <label class="ios-switch" aria-label="Включити слот ${slot.slot}">
+                                <input type="checkbox" id="slot-en-${idx}" ${slot.enabled ? 'checked' : ''} onchange="toggleSlotEnabled(${idx}, this.checked)">
+                                <span class="ios-slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="slot-fields-grid">
+                            ${catalogDropdownHtml}
+
+                            <div class="field-box slot-field-full">
+                                <label class="field-label" for="slot-key-${idx}">Feed Key (ключ в Adafruit IO)</label>
+                                <input id="slot-key-${idx}" type="text" autocomplete="off" autocapitalize="none"
+                                       value="${escapeHtml(slot.feedKey)}" placeholder="наприклад: battery-voltage"
+                                       onchange="autosaveConfigFromInputs()"
+                                       class="field-input mono">
+                            </div>
+
+                            <div class="field-box">
+                                <label class="field-label" for="slot-lbl-${idx}">Назва на карточці</label>
+                                <input id="slot-lbl-${idx}" type="text"
+                                       value="${escapeHtml(slot.label)}" placeholder="АКБ 4.2V"
+                                       onchange="autosaveConfigFromInputs()"
+                                       class="field-input">
+                            </div>
+
+                            <div class="field-box">
+                                <label class="field-label" for="slot-unit-${idx}">Од. вимірювання</label>
+                                <input id="slot-unit-${idx}" type="text"
+                                       value="${escapeHtml(slot.unit)}" placeholder="В, А, °C, %"
+                                       onchange="autosaveConfigFromInputs()"
+                                       class="field-input mono">
+                            </div>
+
+                            <div class="field-box">
+                                <label class="field-label" for="slot-min-${idx}">Мін. порог тривоги</label>
+                                <input id="slot-min-${idx}" type="number" step="any"
+                                       value="${slot.minAlert !== null && slot.minAlert !== undefined ? slot.minAlert : ''}" placeholder="опц."
+                                       onchange="autosaveConfigFromInputs()"
+                                       class="field-input mono">
+                            </div>
+
+                            <div class="field-box">
+                                <label class="field-label" for="slot-max-${idx}">Макс. порог тривоги</label>
+                                <input id="slot-max-${idx}" type="number" step="any"
+                                       value="${slot.maxAlert !== null && slot.maxAlert !== undefined ? slot.maxAlert : ''}" placeholder="опц."
+                                       onchange="autosaveConfigFromInputs()"
+                                       class="field-input mono">
+                            </div>
+
+                            <div class="field-box slot-field-full">
+                                <label class="field-label">Акцентний колір карточки</label>
+                                <div class="color-swatches">${swatchesHtml}</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function collectSlotInputsFromDOM() {
+            appState.slots.forEach((slot, idx) => {
+                const enEl = document.getElementById(`slot-en-${idx}`);
+                const keyEl = document.getElementById(`slot-key-${idx}`);
+                const lblEl = document.getElementById(`slot-lbl-${idx}`);
+                const unitEl = document.getElementById(`slot-unit-${idx}`);
+                const minEl = document.getElementById(`slot-min-${idx}`);
+                const maxEl = document.getElementById(`slot-max-${idx}`);
+
+                if (enEl) slot.enabled = enEl.checked;
+                if (keyEl) slot.feedKey = keyEl.value.trim();
+                if (lblEl) slot.label = lblEl.value.trim();
+                if (unitEl) slot.unit = unitEl.value.trim();
+                if (minEl) slot.minAlert = minEl.value === '' ? null : Number(minEl.value);
+                if (maxEl) slot.maxAlert = maxEl.value === '' ? null : Number(maxEl.value);
+            });
+        }
+
+        function autosaveConfigFromInputs() {
+            collectSlotInputsFromDOM();
+            const uEl = document.getElementById('cfg-username');
+            const kEl = document.getElementById('cfg-aiokey');
+            if (uEl) appState.username = uEl.value.trim();
+            if (kEl) appState.aioKey = kEl.value.trim();
+            persistState();
+        }
+
+        function toggleSlotEnabled(idx, isChecked) {
+            playTaptic('light');
+            collectSlotInputsFromDOM();
+            appState.slots[idx].enabled = isChecked;
+            persistState();
+            renderSlotConfigCards();
+        }
+
+        function selectSlotColor(idx, hex) {
+            playTaptic('light');
+            collectSlotInputsFromDOM();
+            appState.slots[idx].color = hex;
+            persistState();
+            renderSlotConfigCards();
+        }
+
+        function pickCatalogFeedForSlot(idx, feedKey) {
+            if (!feedKey) return;
+            playTaptic('light');
+            collectSlotInputsFromDOM();
+            const found = accountFeedsCatalog.find(f => f.key === feedKey);
+            appState.slots[idx].feedKey = feedKey;
+            appState.slots[idx].enabled = true;
+            if (found) {
+                if (!appState.slots[idx].label) appState.slots[idx].label = found.name;
+                if (!appState.slots[idx].unit && found.unit_symbol) appState.slots[idx].unit = found.unit_symbol;
+            }
+            persistState();
+            renderSlotConfigCards();
+        }
+
+        function saveAllSlotsAndApply() {
+            playTaptic('success');
+            collectSlotInputsFromDOM();
+
+            const username = document.getElementById('cfg-username').value.trim();
+            const aioKey = document.getElementById('cfg-aiokey').value.trim();
+            appState.username = username;
+            appState.aioKey = aioKey;
+
+            if (username && aioKey) {
+                appState.mode = 'live';
+            }
+
+            persistState();
+            slotTelemetry = {};
+            refreshData(true);
+            switchTab('dashboard');
+            showToast('Всі 8 слотів збережені');
+        }
+
+        function loadDemoSlots(withToast = false) {
+            playTaptic('light');
+            appState.mode = 'demo';
+            appState.slots = JSON.parse(JSON.stringify(DEFAULT_DEMO_SLOTS));
+            persistState();
+            renderSlotConfigCards();
+            slotTelemetry = {};
+            refreshData(false);
+            if (withToast) showToast('Завантажені 8 демо-фідів');
+        }
+
+        function clearAllSlots() {
+            playTaptic('light');
+            appState.slots = appState.slots.map((s, idx) => ({
+                slot: idx + 1,
+                enabled: false,
+                feedKey: '',
+                label: '',
+                unit: '',
+                color: ACCENT_PALETTE[idx % ACCENT_PALETTE.length].hex,
+                minAlert: null,
+                maxAlert: null
+            }));
+            persistState();
+            renderSlotConfigCards();
+            slotTelemetry = {};
+            renderDashboard();
+            showToast('Всі 8 слотів очищені');
+        }
+
+        function toggleKeyMask() {
+            const input = document.getElementById('cfg-aiokey');
+            input.type = input.type === 'password' ? 'text' : 'password';
+        }
+
+        /* ==================== МОДАЛЬНЕ ВІКНО ДЕТАЛЕЙ (iOS BOTTOM SHEET) ==================== */
+        function openSlotDetail(slotNumber) {
+            playTaptic('light');
+            const slotCfg = appState.slots.find(s => s.slot === slotNumber);
+            if (!slotCfg) return;
+
+            const data = slotTelemetry[slotNumber] || { value: '—', updated_at: null, history: [] };
+            const unitSuffix = slotCfg.unit ? ` ${slotCfg.unit}` : '';
+            const accent = slotCfg.color || '#0A84FF';
+
+            document.getElementById('modal-slot-badge').textContent = `Слот #${slotCfg.slot}`;
+            document.getElementById('modal-slot-badge').style.color = accent;
+            document.getElementById('modal-title').textContent = slotCfg.label || slotCfg.feedKey;
+            document.getElementById('modal-key').textContent = `key: ${slotCfg.feedKey}`;
+            document.getElementById('modal-point-hint').textContent = 'Нажмите на точку';
+
+            document.getElementById('modal-stat-cur').textContent = data.value + unitSuffix;
+
+            const nums = (data.history || []).map(p => parseFloat(p.value)).filter(v => !isNaN(v));
+            if (nums.length > 0) {
+                const min = Math.min(...nums);
+                const max = Math.max(...nums);
+                const avg = nums.reduce((a, b) => a + b, 0) / nums.length;
+                document.getElementById('modal-stat-min').textContent = min.toFixed(1) + unitSuffix;
+                document.getElementById('modal-stat-max').textContent = max.toFixed(1) + unitSuffix;
+                document.getElementById('modal-stat-avg').textContent = avg.toFixed(1) + unitSuffix;
+            } else {
+                document.getElementById('modal-stat-min').textContent = '—';
+                document.getElementById('modal-stat-max').textContent = '—';
+                document.getElementById('modal-stat-avg').textContent = '—';
+            }
+
+            renderDetailSVGChart(data.history || [], accent, slotCfg.unit || '');
+
+            const reversed = [...(data.history || [])].reverse();
+            document.getElementById('modal-history-table').innerHTML = reversed.length > 0
+                ? reversed.map(pt => {
+                    const localTime = new Date(pt.created_at).toLocaleString([], {
+                        day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'
+                    });
+                    return `
+                        <div class="history-row">
+                            <span class="mono" style="color: var(--text-secondary); font-size:12px;">${localTime}</span>
+                            <span class="mono" style="font-weight:700;">${escapeHtml(pt.value)}${escapeHtml(unitSuffix)}</span>
+                        </div>
+                    `;
+                }).join('')
+                : `<div style="padding:16px; text-align:center; color: var(--text-secondary); font-size:13px;">Історичні дані відсутні</div>`;
+
+            document.getElementById('detail-modal').classList.add('open');
+        }
+
+        function renderDetailSVGChart(history, color, unit) {
+            const wrap = document.getElementById('modal-chart-wrap');
+            const pts = history
+                .map(p => ({ num: parseFloat(p.value), raw: p.value, time: p.created_at }))
+                .filter(p => !isNaN(p.num));
+
+            if (pts.length < 2) {
+                wrap.innerHTML = `<div style="height:100%; display:flex; align-items:center; justify-content:center; color: var(--text-secondary); font-size:13px;">Недостаточно числовых точек для построения графика</div>`;
+                return;
+            }
+
+            const w = 340, h = 145, padX = 12, padY = 16;
+            const min = Math.min(...pts.map(p => p.num));
+            const max = Math.max(...pts.map(p => p.num));
+            const range = max - min || 1;
+
+            const coords = pts.map((pt, i) => {
+                const x = padX + (i / (pts.length - 1)) * (w - padX * 2);
+                const y = (h - padY) - ((pt.num - min) / range) * (h - padY * 2);
+                return { x, y, pt };
+            });
+
+            const poly = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+            const area = `${padX},${h - padY} ${poly} ${w - padX},${h - padY}`;
+
+            const dots = coords.map(c => {
+                const t = new Date(c.pt.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const hint = `${c.pt.raw}${unit ? ' ' + unit : ''} • ${t}`;
+                return `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="${color}" stroke="#1C1C1E" stroke-width="1.5" style="cursor:pointer;" onclick="inspectChartPoint('${escapeHtml(hint)}')"/>`;
+            }).join('');
+
+            wrap.innerHTML = `
+                <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:100%; overflow:visible;">
+                    <defs>
+                        <linearGradient id="modalAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="${color}" stop-opacity="0.34"/>
+                            <stop offset="100%" stop-color="${color}" stop-opacity="0.0"/>
+                        </linearGradient>
+                    </defs>
+                    <line x1="${padX}" y1="${padY}" x2="${w - padX}" y2="${padY}" stroke="rgba(142,142,147,0.22)" stroke-dasharray="3,3"/>
+                    <line x1="${padX}" y1="${h - padY}" x2="${w - padX}" y2="${h - padY}" stroke="rgba(142,142,147,0.22)" stroke-dasharray="3,3"/>
+                    <polygon points="${area}" fill="url(#modalAreaGrad)"/>
+                    <polyline fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${poly}"/>
+                    ${dots}
+                </svg>
+            `;
+        }
+
+        function inspectChartPoint(text) {
+            playTaptic('light');
+            document.getElementById('modal-point-hint').textContent = text;
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detail-modal').classList.remove('open');
+        }
+
+        /* ==================== ЗБЕРЕЖЕННЯ СТАНУ І ТАЙМЕР АВТООНОВЛЕННЯ ==================== */
+        function persistState() {
+            try {
+                localStorage.setItem(LS_STATE_KEY, JSON.stringify(appState));
+            } catch (e) {}
+        }
+
+        function normalizeTabName(tab) {
+            return tab === 'feeds' ? 'feeds' : 'dashboard';
+        }
+
+        function restoreState() {
+            try {
+                const raw = localStorage.getItem(LS_STATE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    appState = {
+                        ...appState,
+                        username: typeof parsed.username === 'string' ? parsed.username : appState.username,
+                        aioKey: typeof parsed.aioKey === 'string' ? parsed.aioKey : appState.aioKey,
+                        mode: parsed.mode === 'live' ? 'live' : 'demo',
+                        viewMode: parsed.viewMode === 'list' ? 'list' : 'grid',
+                        refreshInterval: Number.isFinite(Number(parsed.refreshInterval)) ? Number(parsed.refreshInterval) : appState.refreshInterval,
+                        activeTab: normalizeTabName(parsed.activeTab),
+                        slots: Array.isArray(parsed.slots) && parsed.slots.length === 8 ? parsed.slots : appState.slots
+                    };
+                }
+            } catch (e) {}
+
+            // Гарантуємо рівно 8 слотів і коректну вкладку ('dashboard' или 'feeds')
+            if (!Array.isArray(appState.slots) || appState.slots.length !== 8) {
+                appState.slots = JSON.parse(JSON.stringify(DEFAULT_DEMO_SLOTS));
+            }
+            appState.activeTab = normalizeTabName(appState.activeTab);
+
+            document.getElementById('cfg-username').value = appState.username || '';
+            document.getElementById('cfg-aiokey').value = appState.aioKey || '';
+            document.getElementById('auto-refresh-select').value = String(appState.refreshInterval);
+        }
+
+        function changeRefreshInterval(secStr) {
+            appState.refreshInterval = Number(secStr);
+            persistState();
+            startAutoRefreshTimer();
+            showToast(appState.refreshInterval > 0 ? `Автооновлення: ${appState.refreshInterval} сек` : 'Автооновлення вимкнено');
+        }
+
+        function startAutoRefreshTimer() {
+            if (refreshTimer) clearInterval(refreshTimer);
+            if (appState.refreshInterval > 0) {
+                refreshTimer = setInterval(() => refreshData(false), appState.refreshInterval * 1000);
+            }
+        }
+
+        /* ==================== НАВІГАЦІЯ, ТЕМА І TOAST ==================== */
+        function switchTab(tabName) {
+            playTaptic('light');
+            const safeTab = normalizeTabName(tabName);
+            appState.activeTab = safeTab;
+            persistState();
+
+            const tabs = {
+                dashboard: { sec: 'tab-dashboard', nav: 'nav-dashboard', title: 'Дашборд' },
+                feeds:     { sec: 'tab-slots',     nav: 'nav-feeds',     title: '8 Фідів' }
+            };
+
+            Object.keys(tabs).forEach(k => {
+                const active = k === safeTab;
+                document.getElementById(tabs[k].sec).classList.toggle('active', active);
+                document.getElementById(tabs[k].nav).classList.toggle('active', active);
+                if (active) document.getElementById('navbar-small-title').textContent = tabs[k].title;
+            });
+
+            document.getElementById('main-scroll').scrollTop = 0;
+        }
+
+        function toggleTheme() {
+            playTaptic('light');
+            const isDark = document.documentElement.classList.toggle('dark');
+            document.getElementById('icon-sun').style.display = isDark ? 'block' : 'none';
+            document.getElementById('icon-moon').style.display = isDark ? 'none' : 'block';
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('ios-toast');
+            el.textContent = msg;
+            el.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+        }
+
+        /* ==================== ІНІЦІАЛІЗАЦІЯ ДОДАТКУ ==================== */
+        window.addEventListener('DOMContentLoaded', () => {
+            restoreState();
+            syncViewButtons();
+            renderSlotConfigCards();
+            switchTab(appState.activeTab);
+            refreshData(false);
+            startAutoRefreshTimer();
+
+            const scroller = document.getElementById('main-scroll');
+            const smallTitle = document.getElementById('navbar-small-title');
+            scroller.addEventListener('scroll', () => {
+                smallTitle.style.opacity = scroller.scrollTop > 32 ? '1' : '0';
+            });
+        });
+    </script>
+</body>
+</html>
